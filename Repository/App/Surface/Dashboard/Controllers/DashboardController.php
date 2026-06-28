@@ -30,6 +30,7 @@ declare(strict_types=1);
 
 namespace App\Surface\Dashboard\Controllers;
 
+use App\Surface\EmergencyMapping\Services\EmergencyNavigationContext;
 use Catalyst\Repository\Account\Services\AccountDashboardService;
 use Catalyst\Repository\Account\Support\AccountSurfaceViewModel;
 use Catalyst\Framework\Auth\AuthManager;
@@ -80,6 +81,7 @@ final class DashboardController extends Controller
                 ['label' => __('account.nav.dashboard'), 'href' => '/dashboard', 'is_active' => true],
             ],
             'has_breadcrumbs' => true,
+            'navigation_model_data' => (new EmergencyNavigationContext())->apply(),
         ]));
     }
 

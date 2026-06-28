@@ -1,0 +1,13 @@
+<main class="sir-ec d-grid gap-3" data-sir-ec-page="map" data-sir-ec-tile-url="<?= e((string) $mapTileUrl) ?>" data-sir-ec-tile-attribution="<?= e((string) $mapTileAttribution) ?>" data-sir-ec-event-lat="<?= e((string) ($selectedEvent['operational_latitude'] ?? '')) ?>" data-sir-ec-event-lng="<?= e((string) ($selectedEvent['operational_longitude'] ?? '')) ?>" data-sir-ec-event-zoom="<?= e((string) ($selectedEvent['operational_zoom'] ?? '')) ?>" data-sir-ec-event-name="<?= e((string) ($selectedEvent['name'] ?? '')) ?>" data-sir-ec-event-address="<?= e((string) ($selectedEvent['operational_address'] ?? '')) ?>">
+    <h1 class="h3 mb-0">Mapa operativo</h1>
+    <form class="card card-body" method="get" action="/emergency/map" data-sir-ec-map-filters>
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-3"><label class="form-label w-100">Evento<select class="form-select" name="event"><option value="">Todos</option><?php foreach ($events as $event): ?><option value="<?= e((string) $event['uuid']) ?>" <?= (($filters['event_uuid'] ?? '') === $event['uuid']) ? 'selected' : '' ?>><?= e((string) $event['name']) ?></option><?php endforeach; ?></select></label></div>
+            <div class="col-12 col-md-3"><label class="form-label w-100">Estado<select class="form-select" name="status"><option value="">Todos</option><?php foreach ($labels['reportStatuses'] as $value => $label): ?><option value="<?= e($value) ?>" <?= (($filters['status'] ?? '') === $value) ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label></div>
+            <div class="col-12 col-md-3"><label class="form-label w-100">Condición<select class="form-select" name="condition"><option value="">Todas</option><?php foreach ($labels['conditions'] as $value => $label): ?><option value="<?= e($value) ?>" <?= (($filters['condition'] ?? '') === $value) ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label></div>
+            <div class="col-12 col-md-2"><label class="form-label w-100">Atrapados<select class="form-select" name="trapped"><option value="">Todos</option><option value="1" <?= (($filters['trapped'] ?? '') === '1') ? 'selected' : '' ?>>Sí</option><option value="0" <?= (($filters['trapped'] ?? '') === '0') ? 'selected' : '' ?>>No</option></select></label></div>
+            <div class="col-12 col-md-1"><button class="btn btn-outline-primary w-100">Filtrar</button></div>
+        </div>
+    </form>
+    <section class="card"><div class="card-body"><div class="sir-ec-map sir-ec-map-operational" data-sir-ec-operational-map></div></div></section>
+</main>

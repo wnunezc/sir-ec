@@ -34,6 +34,8 @@ final class ApplicationNavigationProvider implements NavigationModelProvider
             $currentPath,
             is_array($context['user'] ?? null) ? $context['user'] : null
         );
+        $hiddenHrefs = array_values(array_filter((array) ($context['hidden_application_hrefs'] ?? []), 'is_string'));
+        $appNodes = $hiddenHrefs !== [] ? $this->filterHiddenHrefs($appNodes, $hiddenHrefs) : $appNodes;
         $nodes = $this->sortNodes(array_merge($this->frameworkNodes(), $appNodes));
 
         return NavigationTreeNormalizer::normalize(
@@ -137,5 +139,40 @@ final class ApplicationNavigationProvider implements NavigationModelProvider
         });
 
         return $nodes;
+    }
+
+    /**
+     * Filters application navigation links explicitly hidden by the current surface context.
+     *
+     * @param list<array<string, mixed>> $nodes
+     * @param string[] $hiddenHrefs
+     * @return list<array<string, mixed>>
+     */
+    private function filterHiddenHrefs(array $nodes, array $hiddenHrefs): array
+    {
+        $hidden = array_flip($hiddenHrefs);
+        $filtered = [];
+
+        foreach ($nodes as $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+
+            if (($node['kind'] ?? '') === 'link' && isset($hidden[(string) ($node['href'] ?? '')])) {
+                continue;
+            }
+
+            if (isset($node['children']) && is_array($node['children'])) {
+                $node['children'] = $this->filterHiddenHrefs($node['children'], $hiddenHrefs);
+            }
+
+            if (($node['kind'] ?? '') === 'container' && (array) ($node['children'] ?? []) === []) {
+                continue;
+            }
+
+            $filtered[] = $node;
+        }
+
+        return $filtered;
     }
 }

@@ -117,7 +117,7 @@ class SecurityHeadersMiddleware extends CoreMiddleware
         }
 
         // Non-static, non-AJAX responses are HTML — apply full restrictive headers
-        $response->setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        $response->setHeader('Permissions-Policy', $this->resolvePermissionsPolicy($response));
         $response->setHeader('Cross-Origin-Opener-Policy', 'same-origin');
 
         $nonce = CspNonce::get();
@@ -211,7 +211,8 @@ class SecurityHeadersMiddleware extends CoreMiddleware
     private function buildContentSecurityPolicy(Response $response, string $nonce, string $appUrl): string
     {
         $wsSrc = $this->resolveBrowserWebSocketSource($appUrl);
-        $connectSrc = trim("'self' {$wsSrc}");
+        $extraConnectSources = $this->resolveCspUrlSources($response, 'csp_connect_sources');
+        $connectSrc = trim("'self' {$wsSrc}{$extraConnectSources}");
         $profile = $this->resolveCspProfile($response);
 
         $styleDirectives = $profile === self::CSP_PROFILE_TRUSTED_RENDERER
@@ -223,9 +224,10 @@ class SecurityHeadersMiddleware extends CoreMiddleware
             ? "worker-src 'self' blob:; "
             : '';
 
+        $extraImageSources = $this->resolveCspUrlSources($response, 'csp_img_sources');
         $imgSrc = $profile === self::CSP_PROFILE_TRUSTED_RENDERER
-            ? "img-src 'self' data: blob:; "
-            : "img-src 'self' data:; ";
+            ? "img-src 'self' data: blob:{$extraImageSources}; "
+            : "img-src 'self' data:{$extraImageSources}; ";
         $frameSrc = $profile === self::CSP_PROFILE_TRUSTED_RENDERER
             ? "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; "
             : '';
@@ -259,5 +261,45 @@ class SecurityHeadersMiddleware extends CoreMiddleware
             self::CSP_PROFILE_TRUSTED_RENDERER => self::CSP_PROFILE_TRUSTED_RENDERER,
             default => self::CSP_PROFILE_STRICT,
         };
+    }
+
+    /**
+     * Resolves the Permissions-Policy requested by the response.
+     *
+     * Responsibility: Keeps the default browser capability posture locked down while allowing vetted surfaces to opt in.
+     */
+    private function resolvePermissionsPolicy(Response $response): string
+    {
+        $policy = trim((string)$response->getAttribute('permissions_policy', ''));
+
+        return match ($policy) {
+            'camera=(), microphone=(), geolocation=(self)' => $policy,
+            default => 'camera=(), microphone=(), geolocation=()',
+        };
+    }
+
+    /**
+     * Resolves extra URL sources requested by a response.
+     *
+     * Responsibility: Allows strict pages to opt in to specific external providers without broadening the global CSP.
+     */
+    private function resolveCspUrlSources(Response $response, string $attribute): string
+    {
+        $sources = $response->getAttribute($attribute, []);
+        $sources = is_array($sources) ? $sources : [$sources];
+        $allowed = [];
+
+        foreach ($sources as $source) {
+            $source = trim((string)$source);
+            if (!preg_match('/^https?:\/\/[a-z0-9.-]+(?::[0-9]+)?$/i', $source)) {
+                continue;
+            }
+
+            $allowed[] = $source;
+        }
+
+        $allowed = array_values(array_unique($allowed));
+
+        return $allowed === [] ? '' : ' ' . implode(' ', $allowed);
     }
 }
